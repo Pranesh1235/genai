@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Live Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --primary-light: #dbeafe;
+            --secondary: #8b5cf6;
+            --accent: #06b6d4;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --text-primary: #111827;
+            --text-secondary: #6b7280;
+            --text-muted: #9ca3af;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f9fafb;
+            --bg-tertiary: #f3f4f6;
+            --border: #e5e7eb;
+            --border-light: #f3f4f6;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+            --radius-sm: 6px;
+            --radius: 8px;
+            --radius-lg: 12px;
+            --radius-xl: 16px;
+            --radius-2xl: 24px;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1400px;
+            height: 90vh;
+            max-height: 800px;
+            background: var(--bg-primary);
+            border-radius: var(--radius-2xl);
+            box-shadow: var(--shadow-xl);
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+            z-index: 10;
+        }
+
+        /* Video Section */
+        .video-section {
+            position: relative;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .video-header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, transparent 100%);
+            padding: 24px 32px;
+            z-index: 5;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .video-title {
+            color: white;
+            font-size: 20px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .video-title .icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .video-status {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            border: 1px solid rgba(255,255,255,0.2);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .video-container {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            overflow: hidden;
+        }
+
+        /* Fixed video elements with proper aspect ratio handling */
+        .video-element {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* Changed from cover to contain to prevent cropping */
+            position: absolute;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            background: #000; /* Black background for letterboxing */
+        }
+
+        .video-element.active {
+            opacity: 1;
+        }
+
+        /* Idle state image */
+        .idle-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            position: absolute;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            background: #1e293b; /* Dark blue background instead of black */
+            z-index: 1;
+        }
+
+        .idle-image.active {
+            opacity: 1;
+            z-index: 2;
+        }
+
+        .idle-image.error {
+            opacity: 0;
+            z-index: 0;
+        }
+
+        .video-placeholder {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #1e293b, #334155);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: white;
+            text-align: center;
+            transition: opacity 0.5s ease;
+        }
+
+        .video-placeholder.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .placeholder-content {
+            max-width: 400px;
+            padding: 40px;
+        }
+
+        .placeholder-icon {
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            margin: 0 auto 24px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+
+        .placeholder-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        .placeholder-subtitle {
+            font-size: 16px;
+            opacity: 0.8;
+            line-height: 1.6;
+        }
+
+        /* AI Controls Overlay */
+        .ai-controls {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            right: 24px;
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            z-index: 10;
+        }
+
+        .control-button {
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white;
+            padding: 12px 20px;
+            border-radius: var(--radius-lg);
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-button:hover {
+            background: rgba(255,255,255,0.2);
+            transform: translateY(-2px);
+        }
+
+        .control-button.active {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        /* Chat Section */
+        .chat-section {
+            background: var(--bg-secondary);
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid var(--border);
+        }
+
+        .chat-header {
+            background: var(--bg-primary);
+            padding: 32px 24px;
+            border-bottom: 1px solid var(--border);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chat-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(37,99,235,0.1), transparent);
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .ai-avatar {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            color: white;
+            margin: 0 auto 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .ai-avatar::before {
+            content: '';
+            position: absolute;
+            top: -4px;
+            left: -4px;
+            right: -4px;
+            bottom: -4px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 50%;
+            z-index: -1;
+            opacity: 0.3;
+            animation: pulse-ring 2s infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(1); opacity: 0.3; }
+            50% { transform: scale(1.1); opacity: 0.1; }
+            100% { transform: scale(1); opacity: 0.3; }
+        }
+
+        .chat-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .chat-subtitle {
+            color: var(--text-secondary);
+            font-size: 14px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-height: 0;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: var(--bg-tertiary);
+            border-radius: 3px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 16px 20px;
+            border-radius: var(--radius-lg);
+            font-size: 14px;
+            line-height: 1.6;
+            animation: slideIn 0.3s ease-out;
+            position: relative;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            background: var(--primary);
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 6px;
+        }
+
+        .message.ai {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-bottom-left-radius: 6px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .message.ai.speaking {
+            border-color: var(--accent);
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
+            animation: speakingGlow 1.5s infinite;
+        }
+
+        @keyframes speakingGlow {
+            0%, 100% { 
+                box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
+                border-color: var(--accent);
+            }
+            50% { 
+                box-shadow: 0 0 30px rgba(6, 182, 212, 0.5);
+                border-color: var(--primary);
+            }
+        }
+
+        .message-time {
+            font-size: 11px;
+            opacity: 0.6;
+            margin-top: 8px;
+        }
+
+        /* Input Section */
+        .chat-input-section {
+            padding: 24px;
+            background: var(--bg-primary);
+            border-top: 1px solid var(--border);
+        }
+
+        .input-container {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .chat-input {
+            width: 100%;
+            padding: 16px 60px 16px 20px;
+            border: 2px solid var(--border);
+            border-radius: var(--radius-xl);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: all 0.3s ease;
+            resize: none;
+            min-height: 56px;
+            max-height: 120px;
+        }
+
+        .chat-input:focus {
+            border-color: var(--primary);
+            background: var(--bg-primary);
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+        }
+
+        .input-actions {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            gap: 8px;
+            z-index: 10;
+        }
+
+        .input-button {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .send-button {
+            background: var(--primary);
+            color: white;
+        }
+
+        .send-button:hover {
+            background: var(--primary-dark);
+            transform: scale(1.05);
+        }
+
+        .voice-button {
+            background: var(--accent);
+            color: white;
+        }
+
+        .voice-button:hover {
+            background: #0891b2;
+            transform: scale(1.05);
+        }
+
+        .voice-button.listening {
+            background: var(--error);
+            animation: pulse 1s infinite;
+        }
+
+        /* Control Grid */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .control-btn {
+            padding: 14px 16px;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: inherit;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .start-btn {
+            background: var(--success);
+            color: white;
+            box-shadow: var(--shadow-md);
+        }
+
+        .clear-btn {
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Status Bar */
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: var(--bg-tertiary);
+            border-radius: var(--radius);
+            font-size: 12px;
+        }
+
+        .status-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--error);
+            transition: all 0.3s ease;
+        }
+
+        .status-dot.active {
+            background: var(--success);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+            animation: pulse-dot 1.5s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .connection-info {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Error Messages */
+        .error-message {
+            background: var(--error);
+            color: white;
+            padding: 12px 16px;
+            border-radius: var(--radius);
+            margin-bottom: 16px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .error-message i {
+            font-size: 16px;
+        }
+
+        /* Loading States */
+        .loading-dots {
+            display: inline-flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .loading-dots span {
+            width: 6px;
+            height: 6px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            animation: loadingDots 1.4s infinite ease-in-out;
+        }
+
+        .loading-dots span:nth-child(1) { animation-delay: -0.32s; }
+        .loading-dots span:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes loadingDots {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 60vh 40vh;
+                height: 95vh;
+            }
+            
+            .chat-section {
+                border-left: none;
+                border-top: 1px solid var(--border);
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .container {
+                height: 100vh;
+                border-radius: var(--radius-lg);
+                grid-template-rows: 55vh 45vh;
+            }
+            
+            .video-header {
+                padding: 16px 20px;
+            }
+            
+            .video-title {
+                font-size: 18px;
+            }
+            
+            .chat-header {
+                padding: 24px 20px;
+            }
+            
+            .ai-avatar {
+                width: 60px;
+                height: 60px;
+                font-size: 24px;
+            }
+            
+            .chat-title {
+                font-size: 20px;
+            }
+        }
+
+        /* Dark mode support */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --text-primary: #f9fafb;
+                --text-secondary: #d1d5db;
+                --text-muted: #9ca3af;
+                --bg-primary: #111827;
+                --bg-secondary: #1f2937;
+                --bg-tertiary: #374151;
+                --border: #374151;
+                --border-light: #4b5563;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Video Section -->
+        <div class="video-section">
+            <div class="video-header">
+                <div class="video-title">
+                    <div class="icon">🤖</div>
+                    AI Live Assistant
+                </div>
+                <div class="video-status" id="videoStatus">Ready</div>
+            </div>
+            
+            <div class="video-container">
+                <!-- Idle state image with your custom image -->
+                <img id="idleImage" class="idle-image active" src="idlestate.png" alt="AI Idle State" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;400&quot; height=&quot;400&quot; viewBox=&quot;0 0 400 400&quot;%3E%3Crect width=&quot;400&quot; height=&quot;400&quot; fill=&quot;url(%23grad)&quot;/%3E%3Cdefs%3E%3ClinearGradient id=&quot;grad&quot; x1=&quot;0%&quot; y1=&quot;0%&quot; x2=&quot;100%&quot; y2=&quot;100%&quot;%3E%3Cstop offset=&quot;0%&quot; style=&quot;stop-color:%231e293b&quot;/%3E%3Cstop offset=&quot;100%&quot; style=&quot;stop-color:%23334155&quot;/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx=&quot;200&quot; cy=&quot;180&quot; r=&quot;80&quot; fill=&quot;%232563eb&quot;/%3E%3Ctext x=&quot;200&quot; y=&quot;300&quot; text-anchor=&quot;middle&quot; fill=&quot;white&quot; font-family=&quot;Arial&quot; font-size=&quot;24&quot; font-weight=&quot;bold&quot;%3EAI Assistant%3C/text%3E%3Ctext x=&quot;200&quot; y=&quot;330&quot; text-anchor=&quot;middle&quot; fill=&quot;white&quot; opacity=&quot;0.8&quot; font-family=&quot;Arial&quot; font-size=&quot;14&quot;%3EReady to help you%3C/text%3E%3C/svg%3E';">
+                
+                <!-- Video elements for different states -->
+                <video id="welcomeVideo" class="video-element" muted loop playsinline preload="metadata">
+                    <source src="welcome.mp4" type="video/mp4">
+                </video>
+                
+                <video id="speakingVideo" class="video-element" muted loop playsinline preload="metadata">
+                    <source src="speaking.mp4" type="video/mp4">
+                </video>
+                
+                <video id="productVideo" class="video-element" muted loop playsinline preload="metadata">
+                    <source src="product sale.mp4" type="video/mp4">
+                </video>
+                
+                <!-- Placeholder when no content is available -->
+                <div class="video-placeholder hidden" id="videoPlaceholder">
+                    <div class="placeholder-content">
+                        <div class="placeholder-icon">🤖</div>
+                        <div class="placeholder-title">AI Live Assistant</div>
+                        <div class="placeholder-subtitle">Your intelligent voice companion. Start a conversation to begin the interactive experience.</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- AI Controls Overlay -->
+            <div class="ai-controls">
+                <button class="control-button" id="micBtn">
+                    <i class="fas fa-microphone"></i>
+                    Voice
+                </button>
+                <button class="control-button" id="muteBtn">
+                    <i class="fas fa-volume-up"></i>
+                    Sound On
+                </button>
+                <button class="control-button" id="fullscreenBtn">
+                    <i class="fas fa-expand"></i>
+                    Fullscreen
+                </button>
+            </div>
+        </div>
+
+        <!-- Chat Section -->
+        <div class="chat-section">
+            <div class="chat-header">
+                <div class="ai-avatar">🤖</div>
+                <h1 class="chat-title">AI Assistant</h1>
+                <p class="chat-subtitle">Powered by advanced AI technology</p>
+            </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <!-- Messages will be dynamically added here -->
+            </div>
+
+            <div class="chat-input-section">
+                <div id="errorContainer"></div>
+                
+                <div class="input-container">
+                    <textarea 
+                        class="chat-input" 
+                        id="chatInput" 
+                        placeholder="Type your message or click the microphone to speak..."
+                        rows="1"
+                    ></textarea>
+                    <div class="input-actions">
+                        <button class="input-button voice-button" id="voiceBtn" title="Voice input">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                        <button class="input-button send-button" id="sendBtn" title="Send message">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="controls-grid">
+                    <button class="control-btn start-btn" id="startBtn">
+                        <i class="fas fa-play"></i>
+                        Start Session
+                    </button>
+                    <button class="control-btn clear-btn" id="clearBtn">
+                        <i class="fas fa-trash"></i>
+                        Clear Chat
+                    </button>
+                </div>
+
+                <div class="status-bar">
+                    <div class="status-info">
+                        <div class="status-dot" id="statusDot"></div>
+                        <span id="statusText">Ready to start</span>
+                    </div>
+                    <div class="connection-info">
+                        <i class="fas fa-wifi"></i>
+                        <span id="connectionStatus">Connected</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class AILiveAssistant {
+            constructor() {
+                this.isActive = false;
+                this.isListening = false;
+                this.isSpeaking = false;
+                this.isMuted = false;
+                this.currentVideo = null;
+                this.messageCount = 0;
+                this.currentState = 'idle'; // idle, welcome, speaking, product
+                this.uiCheckInterval = null; // For UI monitoring cleanup
+                
+                // Speech APIs
+                this.recognition = null;
+                this.synthesis = window.speechSynthesis;
+                this.currentUtterance = null;
+                
+                // Video elements
+                this.videos = {
+                    welcome: document.getElementById('welcomeVideo'),
+                    speaking: document.getElementById('speakingVideo'),
+                    product: document.getElementById('productVideo')
+                };
+                
+                // Other elements
+                this.idleImage = document.getElementById('idleImage');
+                
+                // DOM elements
+                this.elements = {
+                    chatMessages: document.getElementById('chatMessages'),
+                    chatInput: document.getElementById('chatInput'),
+                    voiceBtn: document.getElementById('voiceBtn'),
+                    sendBtn: document.getElementById('sendBtn'),
+                    startBtn: document.getElementById('startBtn'),
+                    clearBtn: document.getElementById('clearBtn'),
+                    statusDot: document.getElementById('statusDot'),
+                    statusText: document.getElementById('statusText'),
+                    connectionStatus: document.getElementById('connectionStatus'),
+                    videoStatus: document.getElementById('videoStatus'),
+                    videoPlaceholder: document.getElementById('videoPlaceholder'),
+                    errorContainer: document.getElementById('errorContainer'),
+                    muteBtn: document.getElementById('muteBtn'),
+                    fullscreenBtn: document.getElementById('fullscreenBtn'),
+                    micBtn: document.getElementById('micBtn')
+                };
+                
+                this.initializeEventListeners();
+                this.initializeSpeechRecognition();
+                this.initializeVideoControls();
+                this.updateStatus('Ready to start', false);
+                
+                // Start with idle image
+                this.showIdleState();
+                
+                // Set up UI monitoring to ensure elements remain functional
+                this.setupUIMonitoring();
+            }
+            
+            setupUIMonitoring() {
+                // Store interval reference for cleanup
+                this.uiCheckInterval = setInterval(() => {
+                    this.ensureInputSectionVisible();
+                }, 5000); // Check every 5 seconds instead of 1 second for better performance
+
+                // Check when window is resized or focused, but debounce to avoid excessive calls
+                let resizeTimeout;
+                window.addEventListener('resize', () => {
+                    clearTimeout(resizeTimeout);
+                    resizeTimeout = setTimeout(() => this.ensureInputSectionVisible(), 250);
+                });
+
+                let focusTimeout;
+                window.addEventListener('focus', () => {
+                    clearTimeout(focusTimeout);
+                    focusTimeout = setTimeout(() => this.ensureInputSectionVisible(), 250);
+                });
+            }
+
+            initializeEventListeners() {
+                // Chat input
+                this.elements.chatInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        this.sendMessage();
+                    }
+                });
+                
+                this.elements.chatInput.addEventListener('input', this.autoResizeTextarea.bind(this));
+                
+                // Buttons
+                this.elements.sendBtn.addEventListener('click', () => this.sendMessage());
+                this.elements.voiceBtn.addEventListener('click', () => this.toggleVoiceInput());
+                this.elements.startBtn.addEventListener('click', () => this.startSession());
+                this.elements.clearBtn.addEventListener('click', () => this.clearChat());
+                this.elements.muteBtn.addEventListener('click', () => this.toggleMute());
+                this.elements.fullscreenBtn.addEventListener('click', () => this.toggleFullscreen());
+                this.elements.micBtn.addEventListener('click', () => this.toggleVideoMicrophone());
+            }
+            
+            autoResizeTextarea() {
+                const textarea = this.elements.chatInput;
+                textarea.style.height = 'auto';
+                textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+            }
+
+            initializeSpeechRecognition() {
+                if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                    this.recognition = new SpeechRecognition();
+                    
+                    this.recognition.continuous = false;
+                    this.recognition.interimResults = false;
+                    this.recognition.lang = 'en-US';
+
+                    this.recognition.onstart = () => {
+                        this.isListening = true;
+                        this.updateVoiceButton(true);
+                        this.updateStatus('Listening...', true);
+                    };
+
+                    this.recognition.onresult = (event) => {
+                        if (event.results && event.results[0]) {
+                            const transcript = event.results[0][0].transcript;
+                            this.elements.chatInput.value = transcript;
+                            this.sendMessage();
+                        }
+                    };
+
+                    this.recognition.onerror = (event) => {
+                        console.error('Speech recognition error:', event.error);
+                        this.showError('Voice recognition error. Please try again.');
+                        this.stopListening();
+                    };
+
+                    this.recognition.onend = () => {
+                        this.stopListening();
+                    };
+                } else {
+                    console.warn('Speech recognition not supported');
+                    this.elements.voiceBtn.style.display = 'none';
+                }
+            }
+
+            initializeVideoControls() {
+                // Video loading handlers
+                Object.values(this.videos).forEach(video => {
+                    if (video) {
+                        video.addEventListener('loadstart', () => {
+                            console.log(`Loading ${video.id}...`);
+                        });
+                        
+                        video.addEventListener('canplay', () => {
+                            console.log(`${video.id} ready to play`);
+                        });
+                        
+                        video.addEventListener('error', (e) => {
+                            console.error(`Video error for ${video.id}:`, e);
+                            this.handleVideoError(video.id);
+                        });
+                        
+                        video.addEventListener('ended', () => {
+                            // Loop the video if it's the current active video
+                            if (video.classList.contains('active')) {
+                                video.currentTime = 0;
+                                video.play().catch(console.error);
+                            }
+                        });
+                    }
+                });
+                
+                // Handle idle image loading - simplified approach
+                if (this.idleImage) {
+                    this.idleImage.addEventListener('load', () => {
+                        console.log('Idle image loaded successfully');
+                        if (this.currentState === 'idle') {
+                            this.idleImage.classList.add('active');
+                            this.elements.videoPlaceholder.classList.add('hidden');
+                        }
+                    });
+                    
+                    this.idleImage.addEventListener('error', (e) => {
+                        console.log('Primary idle image failed, using fallback');
+                        // The onerror in HTML will handle the fallback automatically
+                    });
+                }
+            }
+            
+            handleVideoError(videoId) {
+                console.error(`Failed to load ${videoId}`);
+                this.updateVideoStatus(`${videoId} unavailable`);
+                
+                // If current video fails, fall back to idle or placeholder
+                if (this.currentVideo && this.currentVideo.id === videoId) {
+                    this.showIdleState();
+                }
+            }
+
+            showIdleState() {
+                console.log('Switching to idle state');
+                this.currentState = 'idle';
+                
+                // Hide all videos
+                this.hideAllVideos();
+                
+                // Show idle image (which now has embedded fallback)
+                if (this.idleImage) {
+                    this.idleImage.classList.remove('error');
+                    this.idleImage.classList.add('active');
+                    this.elements.videoPlaceholder.classList.add('hidden');
+                    this.updateVideoStatus('Idle');
+                } else {
+                    console.error('Idle image element not found');
+                    this.showPlaceholder();
+                }
+            }
+            
+            toggleVideoMicrophone() {
+                if (!this.isActive) {
+                    this.showError('Please start a session first');
+                    return;
+                }
+                
+                if (!this.recognition) {
+                    this.showError('Voice input not supported in this browser');
+                    return;
+                }
+                
+                if (this.isSpeaking) {
+                    this.showError('Please wait for me to finish speaking');
+                    return;
+                }
+
+                if (this.isListening) {
+                    this.recognition.stop();
+                    this.updateVideoMicButton(false);
+                } else {
+                    try {
+                        this.recognition.start();
+                        this.updateVideoMicButton(true);
+                    } catch (error) {
+                        console.error('Voice recognition failed:', error);
+                        this.showError('Voice recognition failed to start');
+                    }
+                }
+            }
+            
+            updateVideoMicButton(listening) {
+                const micBtn = this.elements.micBtn;
+                const icon = micBtn.querySelector('i');
+                const text = micBtn.childNodes[1];
+                
+                if (listening) {
+                    micBtn.classList.add('active');
+                    icon.className = 'fas fa-stop';
+                    text.textContent = ' Stop';
+                } else {
+                    micBtn.classList.remove('active');
+                    icon.className = 'fas fa-microphone';
+                    text.textContent = ' Voice';
+                }
+            }
+            
+            showPlaceholder() {
+                console.log('Showing placeholder');
+                this.currentState = 'placeholder';
+                
+                // Hide all videos and idle image
+                this.hideAllVideos();
+                this.idleImage.classList.remove('active');
+                
+                // Show placeholder
+                this.elements.videoPlaceholder.classList.remove('hidden');
+                
+                this.updateVideoStatus('Ready');
+            }
+            
+            hideAllVideos() {
+                Object.values(this.videos).forEach(video => {
+                    if (video) {
+                        video.classList.remove('active');
+                        video.pause();
+                        video.currentTime = 0;
+                    }
+                });
+                this.currentVideo = null;
+            }
+
+            startSession() {
+                this.isActive = true;
+                this.elements.startBtn.disabled = true;
+                this.elements.startBtn.innerHTML = '<i class="fas fa-check"></i>Session Active';
+                
+                // Start welcome video with proper error handling
+                this.switchToVideo('welcome');
+                this.updateStatus('Session active', true);
+                this.updateConnectionStatus('Live');
+                
+                // Welcome message with delay to ensure video starts
+                setTimeout(() => {
+                    const welcomeMsg = "Hello! I'm your AI Live Assistant. I can see you, hear you, and respond with both voice and visual feedback. How can I help you today?";
+                    this.addMessage(welcomeMsg, 'ai');
+                    if (!this.isMuted) {
+                        this.speakText(welcomeMsg);
+                    }
+                }, 2000);
+            }
+
+            switchToVideo(videoType) {
+                console.log(`Switching to ${videoType} video`);
+                this.currentState = videoType;
+                
+                // Hide idle image and placeholder
+                this.idleImage.classList.remove('active');
+                this.elements.videoPlaceholder.classList.add('hidden');
+                
+                // Hide all videos first
+                this.hideAllVideos();
+                
+                // Show target video
+                const targetVideo = this.videos[videoType];
+                if (targetVideo) {
+                    this.currentVideo = targetVideo;
+                    targetVideo.classList.add('active');
+                    
+                    // Reset video to beginning
+                    targetVideo.currentTime = 0;
+                    
+                    const playPromise = targetVideo.play();
+                    if (playPromise !== undefined) {
+                        playPromise
+                            .then(() => {
+                                console.log(`${videoType} video playing successfully`);
+                                this.updateVideoStatus(`${videoType} active`);
+                            })
+                            .catch(error => {
+                                console.log('Autoplay prevented or video error:', error);
+                                this.updateVideoStatus(`${videoType} ready (click to play)`);
+                                
+                                // Add click-to-play fallback
+                                const clickHandler = () => {
+                                    targetVideo.play()
+                                        .then(() => {
+                                            console.log(`${videoType} video started after click`);
+                                            this.updateVideoStatus(`${videoType} active`);
+                                        })
+                                        .catch(err => {
+                                            console.error('Failed to play video after click:', err);
+                                            this.fallbackToIdle();
+                                        });
+                                    targetVideo.removeEventListener('click', clickHandler);
+                                };
+                                targetVideo.addEventListener('click', clickHandler);
+                            });
+                    }
+                } else {
+                    console.error(`Video not found: ${videoType}`);
+                    this.updateVideoStatus(`${videoType} not available`);
+                    this.fallbackToIdle();
+                }
+            }
+            
+            fallbackToIdle() {
+                console.log('Falling back to idle state');
+                setTimeout(() => {
+                    if (this.isActive) {
+                        this.showIdleState();
+                    } else {
+                        this.showPlaceholder();
+                    }
+                }, 1000);
+            }
+
+            sendMessage() {
+                const text = this.elements.chatInput.value.trim();
+                if (!text) return;
+                
+                if (!this.isActive) {
+                    this.showError('Please start a session first');
+                    return;
+                }
+                
+                this.addMessage(text, 'user');
+                this.elements.chatInput.value = '';
+                this.autoResizeTextarea();
+                
+                this.processUserMessage(text);
+            }
+
+            async processUserMessage(text) {
+                this.updateStatus('Processing...', true);
+                
+                try {
+                    // Simulate processing delay
+                    await new Promise(resolve => setTimeout(resolve, 800));
+                    
+                    const response = this.generateResponse(text);
+                    this.addMessage(response, 'ai');
+                    
+                    if (!this.isMuted) {
+                        await this.speakText(response);
+                    }
+                } catch (error) {
+                    console.error('Error processing message:', error);
+                    this.showError('Failed to process message. Please try again.');
+                }
+                
+                this.updateStatus('Ready', false);
+            }
+
+            generateResponse(userInput) {
+                const input = userInput.toLowerCase();
+                
+                if (input.includes('hello') || input.includes('hi') || input.includes('hey')) {
+                    // Switch to welcome video for greetings
+                    setTimeout(() => this.switchToVideo('welcome'), 500);
+                    return "Hello! I'm excited to chat with you. What would you like to talk about today?";
+                } 
+                else if (input.includes('show') && (input.includes('product') || input.includes('demo'))) {
+                    setTimeout(() => this.switchToVideo('product'), 500);
+                    return "Let me show you our featured product! This is a beautiful Madhubani painting with traditional designs and vibrant colors.";
+                } 
+                else if (input.includes('product') || input.includes('painting') || input.includes('art')) {
+                    setTimeout(() => this.switchToVideo('product'), 500);
+                    return "This is our stunning Madhubani artwork featuring intricate traditional patterns. It's handcrafted using natural pigments and traditional techniques.";
+                } 
+                else if (input.includes('price') || input.includes('cost') || input.includes('buy')) {
+                    return "Our Madhubani painting is priced at ₹1,500. It's an authentic piece that would make a wonderful addition to any home or office space.";
+                } 
+                else if (input.includes('how are you') || input.includes('how do you feel')) {
+                    return "I'm doing great! I'm here and ready to help you with anything you need. Thanks for asking!";
+                } 
+                else if (input.includes('what can you do') || input.includes('help') || input.includes('capabilities')) {
+                    return "I can have conversations with you through voice and text, show you visual content, answer questions, and provide information about products. I'm designed to be your interactive AI companion!";
+                } 
+                else if (input.includes('thank you') || input.includes('thanks')) {
+                    return "You're very welcome! I'm here whenever you need assistance. Is there anything else I can help you with?";
+                } 
+                else if (input.includes('goodbye') || input.includes('bye') || input.includes('see you')) {
+                    // Return to idle after saying goodbye
+                    setTimeout(() => this.showIdleState(), 3000);
+                    return "Goodbye! It was wonderful chatting with you. Feel free to start a new session anytime you'd like to talk again!";
+                } 
+                else {
+                    return "That's interesting! I understand you're asking about that topic. Could you tell me more about what specifically you'd like to know? I'm here to help!";
+                }
+            }
+
+            async speakText(text) {
+                if (this.isMuted || !text) return;
+                
+                // Switch to speaking video when AI talks (unless showing product)
+                if (this.currentState !== 'product') {
+                    this.switchToVideo('speaking');
+                }
+
+                return new Promise((resolve) => {
+                    if (this.currentUtterance) {
+                        this.synthesis.cancel();
+                    }
+
+                    this.currentUtterance = new SpeechSynthesisUtterance(text);
+                    this.currentUtterance.rate = 0.9;
+                    this.currentUtterance.pitch = 1.1;
+                    this.currentUtterance.volume = 0.8;
+
+                    // Use a female voice if available
+                    const voices = this.synthesis.getVoices();
+                    const femaleVoice = voices.find(voice =>
+                        voice.lang.includes('en') &&
+                        (voice.gender === 'female' ||
+                         voice.name.toLowerCase().includes('female') ||
+                         voice.name.toLowerCase().includes('woman') ||
+                         voice.name.toLowerCase().includes('female'))
+                    );
+
+                    if (femaleVoice) {
+                        this.currentUtterance.voice = femaleVoice;
+                        console.log('Using female voice:', femaleVoice.name);
+                    } else {
+                        // Fallback to any available English voice
+                        const englishVoice = voices.find(voice => voice.lang.includes('en'));
+                        if (englishVoice) {
+                            this.currentUtterance.voice = englishVoice;
+                            console.log('Using fallback voice:', englishVoice.name);
+                        }
+                    }
+
+                    this.currentUtterance.onstart = () => {
+                        this.isSpeaking = true;
+                        this.updateStatus('Speaking...', true);
+                        this.highlightSpeakingMessage();
+                    };
+
+                    this.currentUtterance.onend = () => {
+                        this.isSpeaking = false;
+                        this.updateStatus('Ready', false);
+                        this.removeSpeakingHighlight();
+                        
+                        // Return to idle state after speaking (unless showing product)
+                        if (this.currentState !== 'product') {
+                            setTimeout(() => {
+                                this.showIdleState();
+                            }, 1000);
+                        }
+                        
+                        resolve();
+                    };
+
+                    this.currentUtterance.onerror = (error) => {
+                        console.error('Speech error:', error);
+                        this.isSpeaking = false;
+                        this.updateStatus('Ready', false);
+                        this.removeSpeakingHighlight();
+                        this.showIdleState();
+                        resolve();
+                    };
+
+                    this.synthesis.speak(this.currentUtterance);
+                });
+            }
+
+            addMessage(text, type) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${type}`;
+                
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                
+                messageDiv.innerHTML = `
+                    <div>${text}</div>
+                    <div class="message-time">${timeStr}</div>
+                `;
+                
+                this.elements.chatMessages.appendChild(messageDiv);
+                this.elements.chatMessages.scrollTop = this.elements.chatMessages.scrollHeight;
+                
+                this.messageCount++;
+                
+                // Ensure input section remains visible and functional
+                this.ensureInputSectionVisible();
+                
+                // Limit message history
+                if (this.messageCount > 100) {
+                    this.elements.chatMessages.removeChild(this.elements.chatMessages.firstChild);
+                    this.messageCount--;
+                }
+            }
+            
+            ensureInputSectionVisible() {
+                // Simple check to ensure input section is visible and functional
+                const inputSection = document.querySelector('.chat-input-section');
+                const chatInput = this.elements.chatInput;
+                const voiceBtn = this.elements.voiceBtn;
+                const sendBtn = this.elements.sendBtn;
+
+                // Only apply fixes if elements are unexpectedly hidden
+                if (inputSection && getComputedStyle(inputSection).display === 'none') {
+                    inputSection.style.display = 'block';
+                    inputSection.style.visibility = 'visible';
+                    inputSection.style.opacity = '1';
+                }
+
+                if (chatInput && chatInput.disabled) {
+                    chatInput.disabled = false;
+                }
+
+                if (voiceBtn && voiceBtn.disabled) {
+                    voiceBtn.disabled = false;
+                }
+
+                if (sendBtn && sendBtn.disabled) {
+                    sendBtn.disabled = false;
+                }
+            }
+
+            toggleVoiceInput() {
+                if (!this.isActive) {
+                    this.showError('Please start a session first');
+                    return;
+                }
+                
+                if (!this.recognition) {
+                    this.showError('Voice input not supported in this browser');
+                    return;
+                }
+                
+                if (this.isSpeaking) {
+                    this.showError('Please wait for me to finish speaking');
+                    return;
+                }
+
+                if (this.isListening) {
+                    this.recognition.stop();
+                } else {
+                    try {
+                        this.recognition.start();
+                    } catch (error) {
+                        console.error('Voice recognition failed:', error);
+                        this.showError('Voice recognition failed to start');
+                    }
+                }
+            }
+
+            stopListening() {
+                this.isListening = false;
+                this.updateVoiceButton(false);
+                this.updateVideoMicButton(false);
+                if (!this.isSpeaking) {
+                    this.updateStatus('Ready', false);
+                }
+            }
+
+            updateVoiceButton(listening) {
+                const icon = this.elements.voiceBtn.querySelector('i');
+                if (listening) {
+                    this.elements.voiceBtn.classList.add('listening');
+                    icon.className = 'fas fa-stop';
+                    this.elements.voiceBtn.title = 'Stop listening';
+                } else {
+                    this.elements.voiceBtn.classList.remove('listening');
+                    icon.className = 'fas fa-microphone';
+                    this.elements.voiceBtn.title = 'Voice input';
+                }
+            }
+
+            highlightSpeakingMessage() {
+                const messages = this.elements.chatMessages.querySelectorAll('.message.ai');
+                if (messages.length > 0) {
+                    const lastMessage = messages[messages.length - 1];
+                    lastMessage.classList.add('speaking');
+                }
+            }
+
+            removeSpeakingHighlight() {
+                const speakingMessages = this.elements.chatMessages.querySelectorAll('.message.ai.speaking');
+                speakingMessages.forEach(msg => msg.classList.remove('speaking'));
+            }
+
+            clearChat() {
+                this.elements.chatMessages.innerHTML = '';
+                this.messageCount = 0;
+                this.showSuccess('Chat cleared');
+                
+                // Ensure input section remains visible after clearing
+                this.ensureInputSectionVisible();
+                
+                // Return to idle state
+                if (this.isActive) {
+                    this.showIdleState();
+                } else {
+                    this.showPlaceholder();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                const icon = this.elements.muteBtn.querySelector('i');
+                const text = this.elements.muteBtn.childNodes[1];
+                
+                if (this.isMuted) {
+                    icon.className = 'fas fa-volume-mute';
+                    text.textContent = ' Sound Off';
+                    this.synthesis.cancel();
+                } else {
+                    icon.className = 'fas fa-volume-up';
+                    text.textContent = ' Sound On';
+                }
+            }
+
+            toggleFullscreen() {
+                const videoSection = document.querySelector('.video-section');
+                if (!document.fullscreenElement) {
+                    videoSection.requestFullscreen().catch(err => {
+                        console.error('Fullscreen failed:', err);
+                    });
+                } else {
+                    document.exitFullscreen();
+                }
+            }
+
+            showError(message) {
+                this.elements.errorContainer.innerHTML = `
+                    <div class="error-message">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        ${message}
+                    </div>
+                `;
+                setTimeout(() => {
+                    this.elements.errorContainer.innerHTML = '';
+                }, 5000);
+            }
+
+            showSuccess(message) {
+                this.elements.errorContainer.innerHTML = `
+                    <div class="error-message" style="background: var(--success);">
+                        <i class="fas fa-check"></i>
+                        ${message}
+                    </div>
+                `;
+                setTimeout(() => {
+                    this.elements.errorContainer.innerHTML = '';
+                }, 3000);
+            }
+
+            updateStatus(text, active) {
+                this.elements.statusText.textContent = text;
+                if (active) {
+                    this.elements.statusDot.classList.add('active');
+                } else {
+                    this.elements.statusDot.classList.remove('active');
+                }
+            }
+
+            updateConnectionStatus(status) {
+                this.elements.connectionStatus.textContent = status;
+            }
+
+            updateVideoStatus(status) {
+                this.elements.videoStatus.textContent = status;
+            }
+
+            cleanup() {
+                if (this.synthesis && this.synthesis.speaking) {
+                    this.synthesis.cancel();
+                }
+
+                if (this.recognition && this.isListening) {
+                    this.recognition.stop();
+                }
+
+                // Clear UI monitoring interval
+                if (this.uiCheckInterval) {
+                    clearInterval(this.uiCheckInterval);
+                    this.uiCheckInterval = null;
+                }
+
+                this.hideAllVideos();
+            }
+        }
+
+        // Initialize the assistant
+        let aiAssistant;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            aiAssistant = new AILiveAssistant();
+            console.log('AI Live Assistant initialized');
+        });
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (aiAssistant) {
+                aiAssistant.cleanup();
+            }
+        });
+
+        // Handle page visibility changes
+        document.addEventListener('visibilitychange', () => {
+            if (aiAssistant && document.hidden) {
+                if (aiAssistant.isSpeaking && window.speechSynthesis) {
+                    window.speechSynthesis.pause();
+                }
+            } else if (aiAssistant && !document.hidden) {
+                if (aiAssistant.isSpeaking && window.speechSynthesis) {
+                    window.speechSynthesis.resume();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
